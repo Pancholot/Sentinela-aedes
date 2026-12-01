@@ -21,8 +21,8 @@ function lines(name) {
 }
 
 // Mapa de Mérida: las 20 colonias vigiladas, coloreadas por nivel de riesgo, sobre el Periférico y las
-// avenidas principales. Límites reales de OpenStreetMap donde existen; zona aproximada (borde de puntos)
-// alrededor de un punto real de la colonia donde OSM no tiene el límite.
+// avenidas principales. Límites reales de OpenStreetMap donde existen; donde OSM no tiene el límite, zona
+// aproximada (borde de puntos) formada por las manzanas reales alrededor de un punto real de la colonia.
 export default function MapaMerida({ cols, selected, onPick, layers = {} }) {
   const byId = Object.fromEntries(cols.map((c) => [c.id, c]));
   const ids = Object.keys(COLONIAS_GEO).filter((id) => byId[id]);
