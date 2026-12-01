@@ -1,20 +1,45 @@
+import { useState } from 'react';
+import MapaYucatan from '../components/MapaYucatan.jsx';
 import MunicipioDetalle from '../components/MunicipioDetalle.jsx';
 import { HorizonPicker, Kpi, KpiRow, LevelTag, Panel, PanelHead, RiskLegend, Row } from '../components/ui.jsx';
 import { BGS, C, FGS, H_LABELS, LEVELS, card, fmt, lv, mono } from '../theme.js';
 
-export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) {
+export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy, onVerMerida }) {
   const { kpis: k } = data;
   const muns = data.municipios.map((m) => ({ ...m, pH: m.p[h], l: lv(m.p[h]) }));
   const mc = muns.find((m) => m.id === mun) || muns[0];
   const ranked = muns.filter((m) => m.l >= 2).sort((a, b) => b.pH - a.pH);
   const nOut = ranked.filter((m) => m.l === 3).length;
   const hiMarg = muns.filter((m) => m.marg === 'Alta' || m.marg === 'Muy alta');
+  // "mapa" = límites reales de los municipios; "grid" = cuadrícula. Comparten el municipio seleccionado.
+  const [modo, setModo] = useState('mapa');
+  const modeBtn = (key, label) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={modo === key}
+      onClick={() => setModo(key)}
+      style={{ border: 0, borderRadius: 6, padding: '6px 12px', minHeight: 34, fontSize: 13, fontWeight: 600, cursor: 'pointer', background: modo === key ? C.teal : 'transparent', color: modo === key ? '#FFFFFF' : C.ink }}
+    >
+      {label}
+    </button>
+  );
+  const sinIot = (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      {modo === 'mapa' ? (
+        <span style={{ width: 14, height: 14, borderRadius: 3, border: `1px solid ${C.muted}`, background: 'repeating-linear-gradient(45deg, rgba(23,33,31,0.35) 0 2px, transparent 2px 6px)', display: 'inline-block' }} />
+      ) : (
+        <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+      )}
+      Sin ovitrampas IoT (solo casos y clima)
+    </span>
+  );
   return (
     <>
       <section aria-label="Controles del estado" style={{ ...card, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <HorizonPicker h={h} setH={setH} labels={H_LABELS} />
         <span style={{ fontSize: 13, color: C.muted }}>
-          Municipios con riesgo calculado: {muns.length} · los de borde punteado aún no tienen ovitrampas IoT
+          Municipios con riesgo calculado: {muns.length} · {muns.filter((m) => !m.iot).length} aún no tienen ovitrampas IoT
         </span>
       </section>
 
@@ -28,6 +53,21 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
       <Row>
         <Panel label="Mapa de riesgo por municipio" grow>
           <PanelHead title="Riesgo de brote por municipio · Yucatán" right={`Pronóstico a ${H_LABELS[h]} · ${nOut} en brote, ${ranked.length - nOut} en alto`} />
+          <div role="group" aria-label="Tipo de mapa" style={{ display: 'flex', flexWrap: 'wrap', alignSelf: 'flex-start', gap: 4, padding: 3, border: `1px solid ${C.line}`, borderRadius: 8 }}>
+            {modeBtn('mapa', 'Mapa de Yucatán')}
+            {modeBtn('grid', 'Cuadrícula')}
+          </div>
+          {modo === 'mapa' ? (
+            <>
+              <div style={{ overflowX: 'auto' }}>
+                <div style={{ minWidth: 560 }}>
+                  <MapaYucatan muns={muns} selected={mc.id} onPick={setMun} />
+                </div>
+              </div>
+              <RiskLegend extra={<>{sinIot}<span>Límites municipales reales. Toca un municipio; la selección se conserva en la cuadrícula.</span></>} />
+            </>
+          ) : (
+          <>
           <div style={{ overflowX: 'auto' }}>
             <div role="group" aria-label="Municipios de Yucatán, norte arriba" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(100px, 1fr))', gridTemplateRows: 'repeat(4, 84px)', gap: 6, minWidth: 640 }}>
               {muns.map((m) => (
@@ -52,20 +92,28 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
               ))}
             </div>
           </div>
-          <RiskLegend
-            extra={
-              <>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
-                  Sin ovitrampas IoT (solo casos y clima)
-                </span>
-                <span>Mapa esquemático, norte arriba. El mapa geográfico está en Secretaría de Salud.</span>
-              </>
-            }
-          />
+          <RiskLegend extra={<>{sinIot}<span>Mapa esquemático, norte arriba. La selección se conserva en el mapa.</span></>} />
+          </>
+          )}
         </Panel>
 
-        <MunicipioDetalle mc={mc} h={h} onAssign={onAssign} busy={busy} />
+        <MunicipioDetalle
+          mc={mc}
+          h={h}
+          onAssign={onAssign}
+          busy={busy}
+          extra={
+            mc.id === 'merida' && onVerMerida && (
+              <button
+                type="button"
+                onClick={onVerMerida}
+                style={{ alignSelf: 'flex-start', border: `1px solid ${C.teal}`, background: '#FFFFFF', color: C.teal, borderRadius: 8, padding: '8px 12px', minHeight: 40, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+              >
+                Ver las 20 colonias de Mérida →
+              </button>
+            )
+          }
+        />
       </Row>
 
       <Row>

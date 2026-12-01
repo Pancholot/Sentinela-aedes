@@ -173,9 +173,9 @@ export default function App() {
         ) : (
           <>
             {view === 'ssy' && (
-              <SSYView data={d} h={h} setH={setH} layers={layers} setLayers={setLayers} sel={sel} setSel={setSel} mun={mun} setMun={setMun} onAssign={assign} busy={busy} now={now} />
+              <SSYView data={d} h={h} setH={setH} layers={layers} setLayers={setLayers} sel={sel} setSel={setSel} onAssign={assign} busy={busy} now={now} />
             )}
-            {view === 'edo' && <EdoView data={d} h={h} setH={setH} mun={mun} setMun={setMun} onAssign={assign} busy={busy} />}
+            {view === 'edo' && <EdoView data={d} h={h} setH={setH} mun={mun} setMun={setMun} onAssign={assign} busy={busy} onVerMerida={() => setView('ssy')} />}
             {view === 'cit' && <CitView data={d} cit={cit} setCit={setCit} onReport={report} />}
             {view === 'ops' && <OpsView ops={ops.data} kpis={d.kpis} onErp={erpAction} busy={busy} now={now} apiUrl={API_URL} />}
           </>
