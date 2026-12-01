@@ -100,7 +100,7 @@ export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel,
                 extra={
                   <>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+                      <span style={{ width: 14, height: 14, borderRadius: 3, border: `1px solid ${C.muted}`, background: 'repeating-linear-gradient(45deg, rgba(23,33,31,0.35) 0 2px, transparent 2px 6px)', display: 'inline-block' }} />
                       Sin ovitrampas IoT (solo casos y clima)
                     </span>
                     <span>Límites municipales reales. Toca un municipio; en Mérida puedes ver el detalle por colonia.</span>

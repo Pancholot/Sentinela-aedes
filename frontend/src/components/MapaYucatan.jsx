@@ -17,7 +17,6 @@ const LABEL = {
 export default function MapaYucatan({ muns, selected, onPick }) {
   const byId = Object.fromEntries(muns.map((m) => [m.id, m]));
   const ids = Object.keys(MUNICIPIOS_GEO).filter((id) => byId[id]);
-  const ordered = [...ids].sort((a, b) => (a === selected) - (b === selected)); // el seleccionado encima
   return (
     <svg
       viewBox={`0 0 ${YUC_VIEW.width} ${YUC_VIEW.height}`}
@@ -25,20 +24,24 @@ export default function MapaYucatan({ muns, selected, onPick }) {
       aria-label="Mapa de Yucatán con el riesgo de brote de los 21 municipios del piloto"
       style={{ width: '100%', height: 'auto', display: 'block', background: '#EAF2F4', borderRadius: 8 }}
     >
+      <defs>
+        <pattern id="sin-iot" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="9" stroke="rgba(23,33,31,0.30)" strokeWidth="2.4" />
+        </pattern>
+      </defs>
       <path d={YUC_PATH} fill="#F7F8F7" stroke="#9FB3AF" strokeWidth="2" strokeLinejoin="round" />
       <text x="24" y="40" fontSize="22" fill="#6C8A93" fontStyle="italic">Golfo de México</text>
-      {ordered.map((id) => {
+      {ids.map((id) => {
         const m = byId[id];
         const g = MUNICIPIOS_GEO[id];
-        const sel = id === selected;
         return (
           <path
             key={id}
             d={g.d}
             fillRule="evenodd"
             fill={BGS[m.l]}
-            stroke={sel ? C.teal : '#FFFFFF'}
-            strokeWidth={sel ? 5 : 1.6}
+            stroke="#FFFFFF"
+            strokeWidth={1.6}
             strokeLinejoin="round"
             role="button"
             tabIndex={0}
@@ -51,10 +54,18 @@ export default function MapaYucatan({ muns, selected, onPick }) {
           </path>
         );
       })}
-      {/* Municipios sin ovitrampas IoT: borde punteado encima del relleno */}
-      {ids.filter((id) => !byId[id].iot && id !== selected).map((id) => (
-        <path key={`iot-${id}`} d={MUNICIPIOS_GEO[id].d} fill="none" stroke="rgba(23,33,31,0.55)" strokeWidth="2" strokeDasharray="6 5" pointerEvents="none" />
+      {/* Municipios sin ovitrampas IoT: rayado diagonal encima del relleno */}
+      {ids.filter((id) => !byId[id].iot).map((id) => (
+        <path key={`iot-${id}`} d={MUNICIPIOS_GEO[id].d} fillRule="evenodd" fill="url(#sin-iot)" pointerEvents="none" />
       ))}
+      {/* Borde punteado en todos los municipios del piloto */}
+      {ids.filter((id) => id !== selected).map((id) => (
+        <path key={`b-${id}`} d={MUNICIPIOS_GEO[id].d} fill="none" stroke="rgba(23,33,31,0.55)" strokeWidth="2" strokeDasharray="6 5" strokeLinejoin="round" pointerEvents="none" />
+      ))}
+      {/* Municipio seleccionado: contorno sólido encima de todo */}
+      {MUNICIPIOS_GEO[selected] && byId[selected] && (
+        <path d={MUNICIPIOS_GEO[selected].d} fill="none" stroke={C.teal} strokeWidth={4.5} strokeLinejoin="round" pointerEvents="none" />
+      )}
       {ids.map((id) => {
         const m = byId[id];
         const g = MUNICIPIOS_GEO[id];
