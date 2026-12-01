@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import ForecastChart from '../components/ForecastChart.jsx';
+import MapaYucatan from '../components/MapaYucatan.jsx';
+import MunicipioDetalle from '../components/MunicipioDetalle.jsx';
 import { AssignBlock, Drivers, HorizonPicker, Kpi, KpiRow, LevelTag, Panel, PanelHead, RiskLegend, Row } from '../components/ui.jsx';
 import { BGS, C, FGS, H_FORECAST_IDX, H_LABELS, LEVELS, card, fmt, lv, mono, timeAgo } from '../theme.js';
 
@@ -9,10 +12,27 @@ const ACTIONS = [
   'Control larvario y nebulización focalizada en 48 horas; aviso a hospitales de la zona y alerta a vecinos.',
 ];
 
-export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel, onAssign, busy, now }) {
+export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel, mun, setMun, onAssign, busy, now }) {
   const { colonias, forecast: f, kpis: k } = data;
   const cols = colonias.map((c) => ({ ...c, pH: c.p[h], l: lv(c.p[h]) }));
   const sc = cols.find((c) => c.id === sel) || cols[0];
+  const muns = data.municipios.map((m) => ({ ...m, pH: m.p[h], l: lv(m.p[h]) }));
+  const mc = muns.find((m) => m.id === mun) || muns[0];
+  const mRanked = muns.filter((m) => m.l >= 2);
+  const mOut = muns.filter((m) => m.l === 3).length;
+  // "mun" = mapa de Yucatán por municipio; "col" = cuadrícula de colonias de Mérida.
+  const [modo, setModo] = useState('mun');
+  const modeBtn = (key, label) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={modo === key}
+      onClick={() => setModo(key)}
+      style={{ border: 0, borderRadius: 6, padding: '6px 12px', minHeight: 34, fontSize: 13, fontWeight: 600, cursor: 'pointer', background: modo === key ? C.teal : 'transparent', color: modo === key ? '#FFFFFF' : C.ink }}
+    >
+      {label}
+    </button>
+  );
   const ranked = cols.filter((c) => c.l >= 2).sort((a, b) => b.pH - a.pH);
   const nOut = cols.filter((c) => c.l === 3).length;
   const hIdx = H_FORECAST_IDX[h];
@@ -60,7 +80,36 @@ export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel,
 
       <Row>
         <Panel label="Mapa de riesgo" grow>
-          <PanelHead title="Riesgo de brote por colonia · Mérida" right={`Pronóstico a ${H_LABELS[h]} · ${nOut} en brote, ${ranked.length - nOut} en alto`} />
+          {modo === 'mun' ? (
+            <PanelHead title="Riesgo de brote por municipio · Yucatán" right={`Pronóstico a ${H_LABELS[h]} · ${mOut} en brote, ${mRanked.length - mOut} en alto · 21 municipios del piloto`} />
+          ) : (
+            <PanelHead title="Riesgo de brote por colonia · Mérida" right={`Pronóstico a ${H_LABELS[h]} · ${nOut} en brote, ${ranked.length - nOut} en alto`} />
+          )}
+          <div role="group" aria-label="Tipo de mapa" style={{ display: 'flex', flexWrap: 'wrap', alignSelf: 'flex-start', gap: 4, padding: 3, border: `1px solid ${C.line}`, borderRadius: 8 }}>
+            {modeBtn('mun', 'Yucatán por municipio')}
+            {modeBtn('col', 'Mérida por colonia')}
+          </div>
+          {modo === 'mun' ? (
+            <>
+              <div style={{ overflowX: 'auto' }}>
+                <div style={{ minWidth: 560 }}>
+                  <MapaYucatan muns={muns} selected={mc.id} onPick={setMun} />
+                </div>
+              </div>
+              <RiskLegend
+                extra={
+                  <>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+                      Sin ovitrampas IoT (solo casos y clima)
+                    </span>
+                    <span>Límites municipales reales. Toca un municipio; en Mérida puedes ver el detalle por colonia.</span>
+                  </>
+                }
+              />
+            </>
+          ) : (
+          <>
           <div style={{ overflowX: 'auto' }}>
             <div role="group" aria-label="Colonias de Mérida, norte arriba" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(108px, 1fr))', gridTemplateRows: 'repeat(5, 92px)', gap: 6, minWidth: 580 }}>
               {cols.map((c) => (
@@ -88,8 +137,29 @@ export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel,
             </div>
           </div>
           <RiskLegend extra={<span>Mapa esquemático, norte arriba. Toca una colonia.</span>} />
+          </>
+          )}
         </Panel>
 
+        {modo === 'mun' ? (
+          <MunicipioDetalle
+            mc={mc}
+            h={h}
+            onAssign={onAssign}
+            busy={busy}
+            extra={
+              mc.id === 'merida' && (
+                <button
+                  type="button"
+                  onClick={() => setModo('col')}
+                  style={{ alignSelf: 'flex-start', border: `1px solid ${C.teal}`, background: '#FFFFFF', color: C.teal, borderRadius: 8, padding: '8px 12px', minHeight: 40, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Ver las 20 colonias de Mérida →
+                </button>
+              )
+            }
+          />
+        ) : (
         <aside aria-label="Detalle de colonia" style={{ flex: '1 1 320px', minWidth: 0, ...card, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
             <p style={{ margin: 0, fontSize: 12, color: C.muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Colonia seleccionada</p>
@@ -122,6 +192,7 @@ export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel,
             doneText="Brigada asignada · se notificó a la jurisdicción sanitaria"
           />
         </aside>
+        )}
       </Row>
 
       <Row>

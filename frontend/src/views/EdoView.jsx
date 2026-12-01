@@ -1,15 +1,6 @@
-import { useState } from 'react';
-import MapaYucatan from '../components/MapaYucatan.jsx';
-import { AssignBlock, Drivers, HorizonPicker, Kpi, KpiRow, LevelTag, Panel, PanelHead, RiskLegend, Row } from '../components/ui.jsx';
+import MunicipioDetalle from '../components/MunicipioDetalle.jsx';
+import { HorizonPicker, Kpi, KpiRow, LevelTag, Panel, PanelHead, RiskLegend, Row } from '../components/ui.jsx';
 import { BGS, C, FGS, H_LABELS, LEVELS, card, fmt, lv, mono } from '../theme.js';
-
-const actionMun = (l, iot) =>
-  [
-    'Vigilancia de rutina con casos y clima.',
-    'Reforzar promoción y revisar criaderos en 7 días' + (iot ? '.' : '; priorizar instalación de ovitrampas IoT.'),
-    'Brigada de control larvario esta semana, aviso al ayuntamiento y alerta por SMS, radio comunitaria y perifoneo.',
-    'Control larvario y nebulización en 48 horas, aviso al hospital de referencia y alerta a la población en español y maya.',
-  ][l];
 
 export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) {
   const { kpis: k } = data;
@@ -18,19 +9,6 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
   const ranked = muns.filter((m) => m.l >= 2).sort((a, b) => b.pH - a.pH);
   const nOut = ranked.filter((m) => m.l === 3).length;
   const hiMarg = muns.filter((m) => m.marg === 'Alta' || m.marg === 'Muy alta');
-  const [modo, setModo] = useState('mapa');
-  const modeBtn = (key, label) => (
-    <button
-      key={key}
-      type="button"
-      aria-pressed={modo === key}
-      onClick={() => setModo(key)}
-      style={{ border: 0, borderRadius: 6, padding: '6px 10px', minHeight: 32, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: modo === key ? C.teal : 'transparent', color: modo === key ? '#FFFFFF' : C.ink }}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <>
       <section aria-label="Controles del estado" style={{ ...card, padding: '12px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -50,17 +28,6 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
       <Row>
         <Panel label="Mapa de riesgo por municipio" grow>
           <PanelHead title="Riesgo de brote por municipio · Yucatán" right={`Pronóstico a ${H_LABELS[h]} · ${nOut} en brote, ${ranked.length - nOut} en alto`} />
-          <div role="group" aria-label="Tipo de mapa" style={{ display: 'flex', alignSelf: 'flex-start', gap: 4, padding: 3, border: `1px solid ${C.line}`, borderRadius: 8 }}>
-            {modeBtn('mapa', 'Mapa geográfico')}
-            {modeBtn('grid', 'Cuadrícula')}
-          </div>
-          {modo === 'mapa' ? (
-            <div style={{ overflowX: 'auto' }}>
-              <div style={{ minWidth: 560 }}>
-                <MapaYucatan muns={muns} selected={mc.id} onPick={setMun} />
-              </div>
-            </div>
-          ) : (
           <div style={{ overflowX: 'auto' }}>
             <div role="group" aria-label="Municipios de Yucatán, norte arriba" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(100px, 1fr))', gridTemplateRows: 'repeat(4, 84px)', gap: 6, minWidth: 640 }}>
               {muns.map((m) => (
@@ -85,54 +52,20 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
               ))}
             </div>
           </div>
-          )}
           <RiskLegend
             extra={
               <>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 14, height: 14, borderRadius: modo === 'mapa' ? 7 : 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+                  <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
                   Sin ovitrampas IoT (solo casos y clima)
                 </span>
-                <span>
-                  {modo === 'mapa'
-                    ? 'Ubicación real de cada cabecera; el tamaño indica los casos de las últimas 4 semanas. Toca un municipio.'
-                    : 'Mapa esquemático, norte arriba. Toca un municipio.'}
-                </span>
+                <span>Mapa esquemático, norte arriba. El mapa geográfico está en Secretaría de Salud.</span>
               </>
             }
           />
         </Panel>
 
-        <aside aria-label="Detalle de municipio" style={{ flex: '1 1 320px', minWidth: 0, ...card, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <p style={{ margin: 0, fontSize: 12, color: C.muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Municipio seleccionado</p>
-            <h2 style={{ margin: '4px 0 0', fontSize: 22, fontWeight: 700 }}>{mc.name}</h2>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, background: BGS[mc.l], color: FGS[mc.l] }}>
-            <span style={{ fontSize: 34, fontWeight: 700, ...mono }}>{mc.pH}%</span>
-            <span style={{ fontSize: 13, lineHeight: 1.35 }}>
-              <strong style={{ display: 'block', fontSize: 15 }}>Riesgo {LEVELS[mc.l]}</strong>probabilidad de brote en {H_LABELS[h]}
-            </span>
-          </div>
-          <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 12px', fontSize: 13 }}>
-            <div><dt style={{ color: C.muted }}>Casos probables, 4 semanas</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{mc.cases_txt}</dd></div>
-            <div><dt style={{ color: C.muted }}>Marginación (CONAPO)</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{mc.marg}</dd></div>
-            <div><dt style={{ color: C.muted }}>Ovitrampas IoT</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{mc.iot ? `${mc.nodes.online} de ${mc.nodes.total} en línea` : 'Sin instalar'}</dd></div>
-            <div><dt style={{ color: C.muted }}>Confianza del pronóstico</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{mc.conf}</dd></div>
-            <div><dt style={{ color: C.muted }}>Lluvia últimos 14 días</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{mc.rain} mm</dd></div>
-            <div><dt style={{ color: C.muted }}>Temperatura mínima</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{mc.tmin} °C</dd></div>
-          </dl>
-          <Drivers drivers={mc.drivers} />
-          <AssignBlock
-            action={actionMun(mc.l, mc.iot)}
-            assigned={mc.assigned}
-            assignment={mc.assignment}
-            busy={busy === mc.key}
-            onAssign={() => onAssign(mc)}
-            label="Asignar brigada al municipio"
-            doneText="Brigada asignada · se notificó a la jurisdicción sanitaria y al ayuntamiento"
-          />
-        </aside>
+        <MunicipioDetalle mc={mc} h={h} onAssign={onAssign} busy={busy} />
       </Row>
 
       <Row>

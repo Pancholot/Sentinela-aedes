@@ -1,81 +1,89 @@
-import { YUC_PATH, YUC_VIEW, project } from '../data/yucatan.js';
-import { BGS, C, LEVELS } from '../theme.js';
+import { MUNICIPIOS_GEO } from '../data/municipios.js';
+import { YUC_PATH, YUC_VIEW } from '../data/yucatan.js';
+import { BGS, C, FGS, LEVELS } from '../theme.js';
 
-// Posición de la etiqueta para que no se encimen los municipios cercanos a Mérida.
+// Ajustes de etiqueta para municipios pequeños o muy juntos.
 const LABEL = {
-  merida: { dx: 0, dy: -32, anchor: 'middle' },
-  kanasin: { dx: 14, dy: 18, anchor: 'start' },
-  uman: { dx: -14, dy: 20, anchor: 'end' },
-  hunucma: { dx: -14, dy: 6, anchor: 'end' },
-  celestun: { dx: 14, dy: 6, anchor: 'start' },
-  progreso: { dx: 0, dy: -18, anchor: 'middle' },
-  ticul: { dx: -14, dy: 6, anchor: 'end' },
-  oxkutzcab: { dx: -14, dy: 8, anchor: 'end' },
-  tekax: { dx: -14, dy: 10, anchor: 'end' },
-  peto: { dx: 14, dy: 6, anchor: 'start' },
-  tzucacab: { dx: 0, dy: 30, anchor: 'middle' },
+  kanasin: { dx: 30, dy: 14 },
+  cansahcab: { dx: 0, dy: -4 },
+  progreso: { dx: 0, dy: -6 },
+  hunucma: { dx: -6, dy: 0 },
+  uman: { dx: -8, dy: 6 },
+  merida: { dx: 4, dy: -6 },
 };
 
-const radius = (cases) => Math.min(24, 8 + Math.sqrt(Math.max(0, cases)) * 1.3);
-
-// Mapa geográfico de Yucatán: cada municipio es un círculo en su ubicación real,
-// coloreado por nivel de riesgo y con tamaño según los casos de las últimas 4 semanas.
+// Mapa coroplético: los 21 municipios del piloto con sus límites reales,
+// coloreados por nivel de riesgo, sobre el contorno del estado.
 export default function MapaYucatan({ muns, selected, onPick }) {
-  const ordered = [...muns].sort((a, b) => (a.id === selected) - (b.id === selected));
+  const byId = Object.fromEntries(muns.map((m) => [m.id, m]));
+  const ids = Object.keys(MUNICIPIOS_GEO).filter((id) => byId[id]);
+  const ordered = [...ids].sort((a, b) => (a === selected) - (b === selected)); // el seleccionado encima
   return (
     <svg
       viewBox={`0 0 ${YUC_VIEW.width} ${YUC_VIEW.height}`}
       role="group"
-      aria-label="Mapa de Yucatán con el riesgo de brote por municipio"
+      aria-label="Mapa de Yucatán con el riesgo de brote de los 21 municipios del piloto"
       style={{ width: '100%', height: 'auto', display: 'block', background: '#EAF2F4', borderRadius: 8 }}
     >
-      <path d={YUC_PATH} fill="#FFFFFF" stroke="#9FB3AF" strokeWidth="2" strokeLinejoin="round" />
+      <path d={YUC_PATH} fill="#F7F8F7" stroke="#9FB3AF" strokeWidth="2" strokeLinejoin="round" />
       <text x="24" y="40" fontSize="22" fill="#6C8A93" fontStyle="italic">Golfo de México</text>
-      {ordered.map((m) => {
-        const [x, y] = project(m.lat, m.lon);
-        const r = radius(m.cases4);
-        const sel = m.id === selected;
-        const lab = LABEL[m.id] || { dx: 0, dy: r + 18, anchor: 'middle' };
+      {ordered.map((id) => {
+        const m = byId[id];
+        const g = MUNICIPIOS_GEO[id];
+        const sel = id === selected;
         return (
-          <g
-            key={m.id}
+          <path
+            key={id}
+            d={g.d}
+            fillRule="evenodd"
+            fill={BGS[m.l]}
+            stroke={sel ? C.teal : '#FFFFFF'}
+            strokeWidth={sel ? 5 : 1.6}
+            strokeLinejoin="round"
             role="button"
             tabIndex={0}
             aria-label={`${m.name}: riesgo ${LEVELS[m.l]}, ${m.pH}% de probabilidad de brote${m.iot ? '' : ', sin ovitrampas IoT'}`}
-            onClick={() => onPick(m.id)}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(m.id)}
+            onClick={() => onPick(id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onPick(id)}
             style={{ cursor: 'pointer', outline: 'none' }}
           >
-            <title>{`${m.name} · ${m.pH}% · ${LEVELS[m.l]}`}</title>
-            {sel && <circle cx={x} cy={y} r={r + 8} fill="none" stroke={C.teal} strokeWidth="4" />}
-            <circle
-              cx={x}
-              cy={y}
-              r={r}
-              fill={BGS[m.l]}
-              stroke={m.l === 0 ? '#7FA08B' : 'rgba(23,33,31,0.55)'}
-              strokeWidth={m.iot ? 1.5 : 2.5}
-              strokeDasharray={m.iot ? undefined : '5 4'}
-            />
-            <text
-              x={x + lab.dx}
-              y={y + lab.dy}
-              textAnchor={lab.anchor}
-              fontSize="17"
-              fontWeight={sel ? 700 : 600}
-              fill={C.ink}
-              paintOrder="stroke"
-              stroke="#FFFFFF"
-              strokeWidth="5"
-              strokeLinejoin="round"
-            >
-              {m.name} · {m.pH}%
-            </text>
-          </g>
+            <title>{`${m.name} · ${m.pH}% · riesgo ${LEVELS[m.l]}${m.iot ? '' : ' · sin ovitrampas IoT'}`}</title>
+          </path>
+        );
+      })}
+      {/* Municipios sin ovitrampas IoT: borde punteado encima del relleno */}
+      {ids.filter((id) => !byId[id].iot && id !== selected).map((id) => (
+        <path key={`iot-${id}`} d={MUNICIPIOS_GEO[id].d} fill="none" stroke="rgba(23,33,31,0.55)" strokeWidth="2" strokeDasharray="6 5" pointerEvents="none" />
+      ))}
+      {ids.map((id) => {
+        const m = byId[id];
+        const g = MUNICIPIOS_GEO[id];
+        const off = LABEL[id] || { dx: 0, dy: 0 };
+        const x = g.cx + off.dx;
+        const y = g.cy + off.dy;
+        const dark = FGS[m.l] === '#FFFFFF';
+        return (
+          <text
+            key={`t-${id}`}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            fontSize="15"
+            fontWeight={id === selected ? 700 : 600}
+            fill={dark ? '#FFFFFF' : C.ink}
+            paintOrder="stroke"
+            stroke={dark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.85)'}
+            strokeWidth="4"
+            strokeLinejoin="round"
+            pointerEvents="none"
+          >
+            <tspan x={x} dy="-0.2em">{m.name}</tspan>
+            <tspan x={x} dy="1.15em">{m.pH}%</tspan>
+          </text>
         );
       })}
       <text x={YUC_VIEW.width - 16} y={YUC_VIEW.height - 14} textAnchor="end" fontSize="14" fill="#6C8A93">
-        Contorno: © colaboradores de OpenStreetMap (ODbL)
+        Límites municipales: © colaboradores de OpenStreetMap (ODbL)
       </text>
     </svg>
   );
