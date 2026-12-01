@@ -87,7 +87,21 @@ export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel,
                   <MapaMerida cols={cols} selected={sc.id} onPick={setSel} layers={layers} />
                 </div>
               </div>
-              <RiskLegend extra={<span>Toca una colonia; la selección se conserva al cambiar a la vista por colonia.</span>} />
+              <RiskLegend
+                extra={
+                  <>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+                      Límite real (OpenStreetMap)
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 14, height: 14, borderRadius: '50%', border: `2px dotted ${C.muted}`, display: 'inline-block' }} />
+                      Zona aproximada (OSM no tiene el límite)
+                    </span>
+                    <span>Toca una colonia; la selección se conserva en la vista por colonia.</span>
+                  </>
+                }
+              />
             </>
           ) : (
           <>
