@@ -176,6 +176,15 @@ class SecurityEvent(Base):
     detail: Mapped[str] = mapped_column(String(300))
 
 
+class BlockedIP(Base):
+    """IPs bloqueadas automáticamente por el playbook SOAR PB-01 (respuesta a la regla SIEM SA-001)."""
+    __tablename__ = "blocked_ips"
+    ip: Mapped[str] = mapped_column(String(64), primary_key=True)
+    blocked_at: Mapped[datetime] = mapped_column(DateTime)
+    until: Mapped[datetime] = mapped_column(DateTime, index=True)
+    reason: Mapped[str] = mapped_column(String(200))
+
+
 class ModelAudit(Base):
     __tablename__ = "model_audit"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

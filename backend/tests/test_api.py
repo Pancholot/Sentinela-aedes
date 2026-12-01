@@ -80,9 +80,32 @@ def test_telemetry_accepts_and_quarantines(client):
 
 def test_brute_force_rule(client):
     for _ in range(6):
-        client.post("/api/telemetry", json={"node_id": "OVI-0001"}, headers={"X-Device-Key": "mala"})
+        client.post("/api/telemetry", json={"node_id": "OVI-0001"},
+                    headers={"X-Device-Key": "mala", "X-Forwarded-For": "9.9.9.9"})
     kinds = [e["kind"] for e in client.get("/api/security/events").json()]
     assert "brute_force" in kinds
+
+
+def test_soar_playbook_blocks_ip(client):
+    """Playbook SOAR PB-01: al dispararse SA-001 la IP queda bloqueada 30 min, aun con la llave correcta."""
+    atacante = {"X-Forwarded-For": "4.4.4.4"}
+    good = {"node_id": "OVI-0147", "kind": "clima", "temp_c": 27.0}
+    codes = [client.post("/api/telemetry", json=good, headers={**atacante, "X-Device-Key": "mala"}).status_code
+             for _ in range(7)]
+    assert codes[:5] == [401] * 5 and codes[5:] == [403, 403]  # el 5.º fallo dispara la regla y el bloqueo
+    r = client.post("/api/telemetry", json=good, headers={**atacante, **KEY})
+    assert r.status_code == 403 and "PB-01" in r.json()["detail"]
+    assert client.post("/api/telemetry", json=good, headers=KEY).status_code == 200  # otras IPs siguen operando
+    blocks = client.get("/api/security/blocks").json()
+    assert [b["ip"] for b in blocks if b["ip"] == "4.4.4.4"]
+    assert any(b["ip"] == "4.4.4.4" for b in client.get("/api/ops").json()["blocks"])
+    events = client.get("/api/security/events?limit=50").json()
+    assert any(e["kind"] == "soar_block" and e["source_ip"] == "4.4.4.4" for e in events)
+    # el bloqueo no genera más fallos de autenticación (contención antes de evaluar la llave)
+    assert sum(e["kind"] == "auth_fail" and e["source_ip"] == "4.4.4.4" for e in events) == 5
+    # reset-demo levanta el bloqueo aunque se llame desde la IP bloqueada
+    assert client.post("/api/admin/reset-demo", headers={**atacante, **KEY}).json()["eliminados"]["ips_bloqueadas"] >= 1
+    assert client.post("/api/telemetry", json=good, headers={**atacante, **KEY}).status_code == 200
 
 
 def test_siem_ignores_spoofed_forwarded_for(client):
@@ -168,7 +191,7 @@ def test_telegram_alertas(client, monkeypatch):
     for _ in range(5):
         client.post("/api/telemetry", json={"node_id": "OVI-0001"},
                     headers={"X-Device-Key": "mala", "X-Forwarded-For": "8.8.8.8"})
-    assert any("SA-001" in t and "8.8.8.8" in t for c, t in enviados if c == str(grupo["id"]))
+    assert any("SA-001" in t and "8.8.8.8" in t and "PB-01" in t for c, t in enviados if c == str(grupo["id"]))
 
     enviados.clear()
     r = client.post("/api/brigadas", json={"area_id": "col:tecoh", "horizon": 1}).json()

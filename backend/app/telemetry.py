@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import Node, QuarantinedReading, Reading, SecurityEvent
+from .config import LOCAL_TZ
+from .models import BlockedIP, Node, QuarantinedReading, Reading, SecurityEvent
 from .timeutil import epi_week, to_local_day, utcnow
 
 log = logging.getLogger("sentinela.telemetry")
@@ -51,9 +52,50 @@ def security_event(db: Session, kind: str, severity: str, detail: str, ip: str |
     db.add(SecurityEvent(ts=utcnow(), kind=kind, severity=severity, source_ip=ip, detail=detail[:300]))
 
 
+BLOCK_MINUTES = 30
+
+
+def local_hhmm(ts_utc_naive: datetime) -> str:
+    return ts_utc_naive.replace(tzinfo=timezone.utc).astimezone(LOCAL_TZ).strftime("%H:%M")
+
+
+def active_block(db: Session, ip: str | None) -> BlockedIP | None:
+    """Bloqueo vigente para la IP (los vencidos se ignoran: el bloqueo se levanta solo)."""
+    if not ip:
+        return None
+    b = db.get(BlockedIP, ip)
+    return b if b and b.until > utcnow() else None
+
+
+def playbook_bloqueo(db: Session, ip: str, intentos: int) -> BlockedIP:
+    """Playbook SOAR PB-01 · respuesta automática a la regla SIEM SA-001.
+
+    1. Contención: bloquea la IP de origen en la API de ingesta durante 30 min
+       (toda petición de dispositivo desde esa IP recibe 403, aun con la llave correcta).
+    2. Registro: deja el evento «soar_block» en la bitácora de seguridad (security_events).
+    3. Notificación: avisa al SOC por Telegram con la IP, los intentos y la hora de vencimiento.
+    4. Recuperación: el bloqueo vence solo; /api/admin/reset-demo lo levanta antes.
+    """
+    now = utcnow()
+    until = now + timedelta(minutes=BLOCK_MINUTES)
+    reason = f"SA-001: {intentos} llaves inválidas en 60 s"
+    b = db.get(BlockedIP, ip)
+    if b:
+        b.blocked_at, b.until, b.reason = now, until, reason
+    else:
+        b = BlockedIP(ip=ip, blocked_at=now, until=until, reason=reason)
+        db.add(b)
+    security_event(db, "soar_block", "alta",
+                   f"Playbook SOAR PB-01: IP {ip} bloqueada {BLOCK_MINUTES} min en la API de ingesta "
+                   f"(vence {local_hhmm(until)} hora de Mérida)", ip)
+    log.warning("[SOAR] PB-01: IP %s bloqueada hasta %s UTC", ip, until.isoformat(timespec="seconds"))
+    return b
+
+
 def register_auth_failure(db: Session, ip: str | None, detail: str) -> None:
     """Registra un intento con llave inválida y aplica la regla de detección:
-    5 o más fallos desde la misma IP en 60 s → evento de severidad alta."""
+    5 o más fallos desde la misma IP en 60 s → evento de severidad alta y
+    respuesta automática (playbook SOAR PB-01: bloqueo temporal de la IP)."""
     security_event(db, "auth_fail", "media", detail, ip)
     db.flush()
     since = utcnow() - timedelta(seconds=60)
@@ -66,10 +108,11 @@ def register_auth_failure(db: Session, ip: str | None, detail: str) -> None:
         security_event(db, "brute_force", "alta",
                        f"Regla SIEM SA-001: {n} intentos con llave de dispositivo inválida en 60 s desde {ip}", ip)
         log.warning("[SIEM] Posible fuerza bruta contra /api/telemetry desde %s (%s intentos/60 s)", ip, n)
+        block = playbook_bloqueo(db, ip, n) if ip else None
     db.commit()
     if fired:
         from . import telegram
-        telegram.alerta_siem(ip, n)
+        telegram.alerta_siem(ip, n, local_hhmm(block.until) if block else None)
 
 
 def _quarantine(db: Session, r: ReadingIn, reason: str) -> tuple[bool, str]:

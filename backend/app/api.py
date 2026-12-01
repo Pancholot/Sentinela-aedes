@@ -14,6 +14,7 @@ from .config import settings
 from .db import get_db
 from .models import (
     Area,
+    BlockedIP,
     BrigadeAssignment,
     CitizenReport,
     ErpTransaction,
@@ -24,7 +25,8 @@ from .models import (
     TelegramSubscriber,
 )
 from .state import app_state
-from .telemetry import BatchIn, ReadingIn, ingest_reading, reading_payload, register_auth_failure
+from .telemetry import (BatchIn, ReadingIn, active_block, ingest_reading, local_hhmm, reading_payload,
+                        register_auth_failure)
 from .timeutil import iso_utc, utcnow
 
 router = APIRouter(prefix="/api")
@@ -117,7 +119,12 @@ def forecast(db: Session = Depends(get_db)):
 
 # --------------------------------------------------------------- telemetría
 
-def _check_device_key(request: Request, db: Session, key: str | None) -> None:
+def _check_device_key(request: Request, db: Session, key: str | None, enforce_block: bool = True) -> None:
+    if enforce_block:
+        block = active_block(db, client_ip(request))
+        if block:  # contención del playbook SOAR PB-01: ni siquiera se evalúa la llave
+            raise HTTPException(status_code=403, detail=f"IP bloqueada por el playbook SOAR PB-01 hasta las "
+                                                        f"{local_hhmm(block.until)} (hora de Mérida)")
     if not key or not secrets.compare_digest(key, settings.device_api_key):
         register_auth_failure(db, client_ip(request), f"Llave de dispositivo inválida en {request.url.path}")
         raise HTTPException(status_code=401, detail="Llave de dispositivo inválida")
@@ -332,8 +339,9 @@ def alertas_prueba(request: Request, db: Session = Depends(get_db), x_device_key
 @router.post("/admin/reset-demo", tags=["sistema"], dependencies=[Depends(require_ready)])
 def reset_demo(request: Request, db: Session = Depends(get_db), x_device_key: str | None = Header(None)):
     """Limpia lo generado durante pruebas (brigadas, documentos ERP, reportes de la app, eventos de
-    seguridad y cuarentena) para empezar la demo en limpio. Requiere X-Device-Key."""
-    _check_device_key(request, db, x_device_key)
+    seguridad, cuarentena e IPs bloqueadas) para empezar la demo en limpio. Requiere X-Device-Key;
+    funciona aunque la IP esté bloqueada, para poder levantar el bloqueo después de la demo."""
+    _check_device_key(request, db, x_device_key, enforce_block=False)
     counts = {}
     for name, model, cond in [
         ("brigadas", BrigadeAssignment, None),
@@ -341,6 +349,7 @@ def reset_demo(request: Request, db: Session = Depends(get_db), x_device_key: st
         ("reportes_app", CitizenReport, CitizenReport.source == "app"),
         ("eventos_seguridad", SecurityEvent, None),
         ("cuarentena", QuarantinedReading, None),
+        ("ips_bloqueadas", BlockedIP, None),
     ]:
         stmt = model.__table__.delete()
         counts[name] = db.execute(stmt.where(cond) if cond is not None else stmt).rowcount
@@ -356,6 +365,20 @@ def security_events(limit: int = Query(20, ge=1, le=200), db: Session = Depends(
     rows = db.scalars(select(SecurityEvent).order_by(SecurityEvent.id.desc()).limit(limit)).all()
     return [{"ts": iso_utc(e.ts), "kind": e.kind, "severity": e.severity, "source_ip": e.source_ip, "detail": e.detail}
             for e in rows]
+
+
+@router.get("/security/blocks", tags=["seguridad"], dependencies=[Depends(require_ready)])
+def security_blocks(db: Session = Depends(get_db)):
+    """IPs bloqueadas en este momento por el playbook SOAR PB-01."""
+    return [_block_payload(b) for b in _active_blocks(db)]
+
+
+def _active_blocks(db: Session) -> list[BlockedIP]:
+    return db.scalars(select(BlockedIP).where(BlockedIP.until > utcnow()).order_by(BlockedIP.until.desc())).all()
+
+
+def _block_payload(b: BlockedIP) -> dict:
+    return {"ip": b.ip, "blocked_at": iso_utc(b.blocked_at), "until": iso_utc(b.until), "reason": b.reason}
 
 
 @router.get("/ops", tags=["operación"], dependencies=[Depends(require_ready)])
@@ -387,6 +410,7 @@ def ops(db: Session = Depends(get_db)):
                            "hours": int((now - n.last_seen).total_seconds() // 3600) if n.last_seen else None,
                            "status": n.status, "battery_v": n.battery_v} for n in offline],
         "erp": [erp.tx_payload(t) for t in db.scalars(select(ErpTransaction).order_by(ErpTransaction.id.desc()).limit(12)).all()],
+        "blocks": [_block_payload(b) for b in _active_blocks(db)],
         "security": [{"ts": iso_utc(e.ts), "kind": e.kind, "severity": e.severity, "source_ip": e.source_ip,
                       "detail": e.detail} for e in db.scalars(select(SecurityEvent).order_by(SecurityEvent.id.desc()).limit(8)).all()],
     }

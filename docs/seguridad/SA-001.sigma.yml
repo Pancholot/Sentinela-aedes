@@ -77,8 +77,10 @@ tags:
 #        (máximo uno por IP cada 60 s para no saturar al analista).
 #     2. Se emite WARNING "[SIEM] Posible fuerza bruta..." en el log del servicio.
 #     3. El evento aparece en el tablero (Operación e integración → Eventos de seguridad).
+#     4. Playbook SOAR PB-01 (backend/app/telemetry.py → playbook_bloqueo): la IP queda bloqueada
+#        30 min en la API de ingesta (HTTP 403 aun con la llave correcta), se registra el evento
+#        soar_block, se avisa al SOC por Telegram y el bloqueo vence solo (o con /api/admin/reset-demo).
 #   Manual (analista SOC, SLA 15 min para severidad alta):
-#     4. Si la IP no pertenece al inventario de gateways → bloquearla 30 min en el WAF / firewall perimetral.
 #     5. Si es un gateway propio → rotar DEVICE_API_KEY y revisar el gateway por compromiso.
 #     6. Revisar quarantined_readings de la misma ventana por posibles lecturas inyectadas.
 #     7. Abrir incidente y documentar en la bitácora del SOC.

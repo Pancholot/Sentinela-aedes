@@ -64,7 +64,9 @@ La bitácora se consulta en `GET /api/erp/transacciones` y en la pestaña **Oper
 
 - La ingesta exige la llave del dispositivo en `X-Device-Key` (en Render se genera sola).
 - Lecturas imposibles o anómalas van a **cuarentena** (`quarantined_readings`).
-- **Regla SIEM SA-001**: 5 o más intentos con llave inválida desde la misma IP en 60 s → evento de severidad **alta** en `security_events` (`GET /api/security/events`). Se demuestra con `python scripts/node_simulator.py --url <API> --ataque`.
+- **Regla SIEM SA-001**: 5 o más intentos con llave inválida desde la misma IP en 60 s → evento de severidad **alta** en `security_events` (`GET /api/security/events`).
+- **Playbook SOAR PB-01** (respuesta automática): al dispararse SA-001 la IP queda **bloqueada 30 min** en la API de ingesta (HTTP 403 aun con la llave correcta), se registra el evento `soar_block`, se avisa por Telegram y el bloqueo vence solo. Bloqueos vigentes en `GET /api/security/blocks` y en la pestaña de operación; `reset-demo` los levanta.
+- Demostración: `python scripts/node_simulator.py --url <API> --ataque` (los intentos 1–5 reciben 401, del 6.º en adelante 403).
 
 ## Alertas por Telegram
 
@@ -96,7 +98,7 @@ npm run dev                        # http://localhost:5173 (usa http://localhost
 
 Sin `DATABASE_URL` el backend usa SQLite (`backend/sentinela.db`); la primera vez siembra la base (catálogo, 400 nodos, 6 semanas de lecturas) en unos segundos.
 
-Pruebas automáticas (13 pruebas de extremo a extremo):
+Pruebas automáticas (14 pruebas de extremo a extremo):
 
 ```bash
 cd backend
@@ -129,7 +131,7 @@ Notas del plan gratuito: el servicio se duerme tras 15 min sin tráfico (la prim
 
 ### Antes de la exposición
 
-Para borrar las brigadas, documentos ERP y eventos generados en pruebas:
+Para borrar las brigadas, documentos ERP, eventos e IPs bloqueadas generados en pruebas:
 
 ```bash
 curl -X POST https://<servicio>.onrender.com/api/admin/reset-demo -H "X-Device-Key: <DEVICE_API_KEY>"
@@ -149,7 +151,7 @@ Documentación interactiva en `/docs` (Swagger).
 | POST | `/api/brigadas`, `/api/reportes` | Acciones que generan documentos ERP |
 | POST | `/api/erp/sync-kpis`, `/api/erp/mantenimiento` | Documentos ERP |
 | GET | `/api/erp/transacciones[/{folio}]` | Bitácora del ERP simulado |
-| GET | `/api/ops`, `/api/security/events` | Operación y seguridad |
+| GET | `/api/ops`, `/api/security/events`, `/api/security/blocks` | Operación, seguridad e IPs bloqueadas (SOAR) |
 
 ## Estructura
 

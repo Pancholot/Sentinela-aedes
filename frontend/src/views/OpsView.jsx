@@ -18,6 +18,7 @@ export default function OpsView({ ops, kpis, onErp, busy, now, apiUrl }) {
   const [doc, setDoc] = useState(null);
   if (!ops) return <p style={{ color: C.muted }}>Cargando operación…</p>;
   const ing = ops.ingest;
+  const blocks = ops.blocks || [];
 
   const openDoc = async (folio) => {
     try {
@@ -35,6 +36,7 @@ export default function OpsView({ ops, kpis, onErp, busy, now, apiUrl }) {
         <Kpi label="Lecturas en cuarentena (24 h)" value={ing.quarantined_24h} sub="valores imposibles o anómalos" color={ing.quarantined_24h ? C.orange : C.ink} />
         <Kpi label="Nodos sin datos > 48 h" value={ops.offline_nodes.length} sub={`de ${kpis.nodes_total} ovitrampas IoT`} />
         <Kpi label="Eventos de seguridad (24 h)" value={ing.security_24h} sub="fuente para reglas SIEM" color={ing.security_24h ? C.orange : C.ink} />
+        <Kpi label="IPs bloqueadas (SOAR)" value={blocks.length} sub="bloqueo automático 30 min · PB-01" color={blocks.length ? C.red : C.ink} />
       </KpiRow>
 
       <Row>
@@ -131,7 +133,15 @@ export default function OpsView({ ops, kpis, onErp, busy, now, apiUrl }) {
         </Panel>
 
         <Panel label="Seguridad">
-          <PanelHead title="Eventos de seguridad (SOC)" right="regla SA-001: ≥5 llaves inválidas en 60 s" />
+          <PanelHead title="Eventos de seguridad (SOC)" right="regla SA-001: ≥5 llaves inválidas en 60 s → playbook PB-01" />
+          {blocks.map((b) => (
+            <div key={b.ip} role="status" style={{ border: `1px solid ${C.red}`, background: '#FBEAEA', borderRadius: 10, padding: '8px 10px', fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <strong style={{ color: '#9E1F1A' }}>Respuesta automática activa · IP {b.ip} bloqueada</strong>
+              <span>
+                Playbook SOAR PB-01 · {b.reason} · bloqueada a las {clock(b.blocked_at)}, se levanta sola a las {clock(b.until)}
+              </span>
+            </div>
+          ))}
           {ops.security.length === 0 ? empty('Sin eventos. Prueba: python scripts/node_simulator.py --ataque') : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
               {ops.security.map((e, i) => {

@@ -9,7 +9,8 @@ Ejemplos:
   python scripts/node_simulator.py --url http://localhost:8000 --key dev-device-key
   python scripts/node_simulator.py --url https://<tu-api>.onrender.com --key <DEVICE_API_KEY> --interval 2
   python scripts/node_simulator.py --url ... --key ... --anomalia     # manda lecturas imposibles (cuarentena)
-  python scripts/node_simulator.py --url ... --ataque                  # llaves inválidas (dispara la regla SIEM)
+  python scripts/node_simulator.py --url ... --ataque                  # llaves inválidas (dispara la regla SIEM
+                                                                       # y el bloqueo automático SOAR PB-01)
 """
 import argparse
 import json
@@ -69,7 +70,11 @@ def main() -> None:
             code, body = call("POST", f"{base}/api/telemetry", {"node_id": "OVI-0001", "kind": "clima", "temp_c": 27},
                               key=f"llave-falsa-{i}")
             print(f"intento {i + 1}: HTTP {code} {body.get('detail', '')}")
-        code, events = call("GET", f"{base}/api/security/events?limit=3")
+        # El playbook SOAR PB-01 ya bloqueó esta IP: ni con la llave correcta entra.
+        code, body = call("POST", f"{base}/api/telemetry", {"node_id": "OVI-0001", "kind": "clima", "temp_c": 27},
+                          key=args.key)
+        print(f"con la llave de --key: HTTP {code} {body.get('detail', '')}")
+        code, events = call("GET", f"{base}/api/security/events?limit=4")
         print("Eventos de seguridad:", json.dumps(events, ensure_ascii=False, indent=2))
         return
 

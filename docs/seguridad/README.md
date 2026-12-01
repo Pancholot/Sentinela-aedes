@@ -51,7 +51,8 @@ Fuente editable: [`idmz_zero_trust.svg`](idmz_zero_trust.svg) · Regla SIEM: [`S
 | Umbral | 5 o más eventos en 60 s |
 | Severidad | Alta |
 | Acción automática | Evento `brute_force` de severidad alta, aviso `[SIEM]` en el log y visible en el tablero (Operación e integración) |
-| Acción manual (playbook) | Bloquear la IP 30 min en el WAF si es externa. Si la IP es de un gateway propio, rotar la llave y revisar el equipo. Revisar la cuarentena de esa ventana. |
+| Respuesta automática (playbook SOAR PB-01) | La IP queda bloqueada 30 min en la API de ingesta (HTTP 403 aun con la llave correcta), evento `soar_block`, aviso al SOC por Telegram; el bloqueo vence solo. Bloqueos vigentes: `GET /api/security/blocks` |
+| Acción manual | Si la IP es de un gateway propio, rotar la llave y revisar el equipo. Revisar la cuarentena de esa ventana. |
 
 Demostración en vivo:
 

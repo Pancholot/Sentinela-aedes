@@ -84,12 +84,15 @@ esc = html.escape
 
 # ------------------------------------------------------------ mensajes
 
-def alerta_siem(ip: str, intentos: int) -> None:
+def alerta_siem(ip: str, intentos: int, bloqueo_hasta: str | None = None) -> None:
+    accion = (f"🛡️ <b>Respuesta automática (playbook SOAR PB-01):</b> IP bloqueada 30 min en la API de ingesta, "
+              f"vence a las {esc(bloqueo_hasta)}.\n" if bloqueo_hasta else "")
     notify(
         "🚨 <b>Alerta SIEM · regla SA-001</b>\n"
         "Posible fuerza bruta contra la API de telemetría IoT.\n"
         f"IP de origen: <code>{esc(ip or 'desconocida')}</code> · {intentos} llaves inválidas en 60 s\n"
-        "Acción: bloquear la IP 30 min en el WAF; si es un gateway propio, rotar su llave.\n"
+        f"{accion}"
+        "Siguiente paso del SOC: si la IP es de un gateway propio, rotar su llave.\n"
         f"Detalle: {esc(DASHBOARD_URL)} → Operación e integración"
     )
 
