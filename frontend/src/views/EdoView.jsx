@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import MapaYucatan from '../components/MapaYucatan.jsx';
 import { AssignBlock, Drivers, HorizonPicker, Kpi, KpiRow, LevelTag, Panel, PanelHead, RiskLegend, Row } from '../components/ui.jsx';
 import { BGS, C, FGS, H_LABELS, LEVELS, card, fmt, lv, mono } from '../theme.js';
 
@@ -16,6 +18,18 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
   const ranked = muns.filter((m) => m.l >= 2).sort((a, b) => b.pH - a.pH);
   const nOut = ranked.filter((m) => m.l === 3).length;
   const hiMarg = muns.filter((m) => m.marg === 'Alta' || m.marg === 'Muy alta');
+  const [modo, setModo] = useState('mapa');
+  const modeBtn = (key, label) => (
+    <button
+      key={key}
+      type="button"
+      aria-pressed={modo === key}
+      onClick={() => setModo(key)}
+      style={{ border: 0, borderRadius: 6, padding: '6px 10px', minHeight: 32, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: modo === key ? C.teal : 'transparent', color: modo === key ? '#FFFFFF' : C.ink }}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <>
@@ -36,6 +50,17 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
       <Row>
         <Panel label="Mapa de riesgo por municipio" grow>
           <PanelHead title="Riesgo de brote por municipio · Yucatán" right={`Pronóstico a ${H_LABELS[h]} · ${nOut} en brote, ${ranked.length - nOut} en alto`} />
+          <div role="group" aria-label="Tipo de mapa" style={{ display: 'flex', alignSelf: 'flex-start', gap: 4, padding: 3, border: `1px solid ${C.line}`, borderRadius: 8 }}>
+            {modeBtn('mapa', 'Mapa geográfico')}
+            {modeBtn('grid', 'Cuadrícula')}
+          </div>
+          {modo === 'mapa' ? (
+            <div style={{ overflowX: 'auto' }}>
+              <div style={{ minWidth: 560 }}>
+                <MapaYucatan muns={muns} selected={mc.id} onPick={setMun} />
+              </div>
+            </div>
+          ) : (
           <div style={{ overflowX: 'auto' }}>
             <div role="group" aria-label="Municipios de Yucatán, norte arriba" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(100px, 1fr))', gridTemplateRows: 'repeat(4, 84px)', gap: 6, minWidth: 640 }}>
               {muns.map((m) => (
@@ -60,14 +85,19 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy }) 
               ))}
             </div>
           </div>
+          )}
           <RiskLegend
             extra={
               <>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+                  <span style={{ width: 14, height: 14, borderRadius: modo === 'mapa' ? 7 : 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
                   Sin ovitrampas IoT (solo casos y clima)
                 </span>
-                <span>Mapa esquemático, norte arriba. Toca un municipio.</span>
+                <span>
+                  {modo === 'mapa'
+                    ? 'Ubicación real de cada cabecera; el tamaño indica los casos de las últimas 4 semanas. Toca un municipio.'
+                    : 'Mapa esquemático, norte arriba. Toca un municipio.'}
+                </span>
               </>
             }
           />

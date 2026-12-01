@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import erp
+from . import erp, telegram
 from .analytics import LEVELS, dashboard_cache, level_of
 from .config import settings
 from .db import get_db
@@ -21,6 +21,7 @@ from .models import (
     QuarantinedReading,
     Reading,
     SecurityEvent,
+    TelegramSubscriber,
 )
 from .state import app_state
 from .telemetry import BatchIn, ReadingIn, ingest_reading, reading_payload, register_auth_failure
@@ -207,6 +208,7 @@ def asignar_brigada(body: BrigadaIn, db: Session = Depends(get_db)):
                              horizon_weeks=horizon_weeks, status="asignada", erp_folio=tx.folio))
     db.commit()
     dashboard_cache.invalidate()
+    telegram.alerta_orden(tx.folio, area.name, LEVELS[lvl], p, datos["importe_total_mxn"])
     return {"created": True, "message": f"Orden de servicio {tx.folio} enviada al ERP",
             "assignment": {"area_id": area.id, "folio": tx.folio}, "erp": erp.tx_payload(tx, include_document=True)}
 
@@ -307,6 +309,25 @@ def transaccion(folio: str, db: Session = Depends(get_db)):
 
 
 # ------------------------------------------------------------- operación
+
+@router.get("/alertas/estado", tags=["alertas"], dependencies=[Depends(require_ready)])
+def alertas_estado(db: Session = Depends(get_db)):
+    """Indica si el bot de Telegram está configurado y cuántos chats reciben alertas (sin datos sensibles)."""
+    subs = db.scalars(select(TelegramSubscriber)).all()
+    return {"configurado": telegram.enabled(),
+            "bot_activo": bool(app_state.telegram and app_state.telegram.running),
+            "chats_suscritos": len(subs), "chats_fijos": len(settings.telegram_chat_ids)}
+
+
+@router.post("/alertas/prueba", tags=["alertas"], dependencies=[Depends(require_ready)])
+def alertas_prueba(request: Request, db: Session = Depends(get_db), x_device_key: str | None = Header(None)):
+    """Envía un mensaje de prueba a todos los chats suscritos. Requiere X-Device-Key."""
+    _check_device_key(request, db, x_device_key)
+    if not telegram.enabled():
+        raise HTTPException(409, "Falta la variable TELEGRAM_BOT_TOKEN en el servidor")
+    enviados = telegram._send_all("🧪 <b>Prueba de alertas</b> · Sentinela Aedes está conectado a este chat.")
+    return {"enviados": enviados, "destinatarios": len(telegram.recipients())}
+
 
 @router.post("/admin/reset-demo", tags=["sistema"], dependencies=[Depends(require_ready)])
 def reset_demo(request: Request, db: Session = Depends(get_db), x_device_key: str | None = Header(None)):

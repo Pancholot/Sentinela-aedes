@@ -329,6 +329,7 @@ def compute_dashboard(db: Session) -> dict:
         z, contrib = _municipio_risk(f)
         muns.append({
             "key": key, "id": area.slug, "name": area.name, "gr": area.grid_row, "gc": area.grid_col,
+            "lat": area.lat, "lon": area.lon,
             "z": z, "contrib": contrib, "cases4": c4, "cases_prev4": cp4,
             "cases_txt": "menos de 5" if c4 < 5 else f"{c4:,}",
             "marg": area.marginacion, "iot": iot, "inegi": area.inegi_code,

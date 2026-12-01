@@ -47,6 +47,11 @@ class Settings:
     )
     # Umbral epidémico estatal (canal endémico simplificado, casos probables/semana).
     epidemic_threshold: int = int(os.getenv("EPIDEMIC_THRESHOLD", "150"))
+    # Bot de Telegram para alertas salientes (opcional). Sin token no se envía nada.
+    telegram_bot_token: str = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    # Chats fijos que siempre reciben alertas (opcional, separados por coma); los demás se
+    # suscriben solos escribiendo /alertas al bot.
+    telegram_chat_ids: list[str] = [c.strip() for c in os.getenv("TELEGRAM_CHAT_ID", "").split(",") if c.strip()]
     # Nombre del ERP destino (simulado).
     erp_name: str = os.getenv("ERP_NAME", "ERP institucional SSY (simulado)")
 

@@ -66,6 +66,16 @@ La bitácora se consulta en `GET /api/erp/transacciones` y en la pestaña **Oper
 - Lecturas imposibles o anómalas van a **cuarentena** (`quarantined_readings`).
 - **Regla SIEM SA-001**: 5 o más intentos con llave inválida desde la misma IP en 60 s → evento de severidad **alta** en `security_events` (`GET /api/security/events`). Se demuestra con `python scripts/node_simulator.py --url <API> --ataque`.
 
+## Alertas por Telegram
+
+El backend avisa a un bot de Telegram cuando se dispara la regla SA-001, cuando una colonia o municipio llega a nivel **brote** (una vez al día por área) y cuando se envía una orden de servicio al ERP. Así no hay que tener el tablero abierto para enterarse.
+
+1. En Telegram, con **@BotFather**: `/newbot`, nombre y usuario terminado en `bot`. Guardar el token como contraseña.
+2. En Render → servicio → **Environment**: `TELEGRAM_BOT_TOKEN = <token>`. Guardar (se redespliega solo).
+3. En el grupo o chat que debe recibir las alertas, agregar al bot y escribir **`/alertas`**. El bot confirma la suscripción.
+
+Comandos: `/alertas` (suscribirse), `/estado` (indicadores del momento), `/baja` (dejar de recibir). Prueba: `POST /api/alertas/prueba` con `X-Device-Key`. Estado sin datos sensibles: `GET /api/alertas/estado`. Sin token, las alertas quedan desactivadas y el resto del sistema funciona igual.
+
 ## Correr en local
 
 Requisitos: Python 3.12 o superior (probado con 3.13) y Node 18 o superior.

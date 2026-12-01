@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import models  # noqa: F401  (registra las tablas)
-from . import seed, weather
+from . import seed, telegram, weather
 from .api import router
 from .config import settings
 from .db import Base, SessionLocal, db_kind, engine
@@ -56,6 +56,11 @@ def initialize() -> None:
         if settings.simulator_enabled:
             app_state.simulator = FleetSimulator(settings.simulator_interval)
             app_state.simulator.start()
+        if telegram.enabled():
+            app_state.telegram = telegram.TelegramBot()
+            app_state.telegram.start()
+        else:
+            log.info("Alertas de Telegram desactivadas (falta TELEGRAM_BOT_TOKEN)")
     except Exception as exc:  # se reporta en /api/health
         app_state.init_error = str(exc)
         log.exception("Fallo en la inicialización")
@@ -67,6 +72,8 @@ async def lifespan(_app: FastAPI):
     yield
     if app_state.simulator:
         app_state.simulator.stop()
+    if app_state.telegram:
+        app_state.telegram.stop()
 
 
 app = FastAPI(

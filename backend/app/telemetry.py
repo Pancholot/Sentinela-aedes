@@ -61,11 +61,15 @@ def register_auth_failure(db: Session, ip: str | None, detail: str) -> None:
         SecurityEvent.kind == "auth_fail", SecurityEvent.source_ip == ip, SecurityEvent.ts >= since))
     already = db.scalar(select(func.count()).select_from(SecurityEvent).where(
         SecurityEvent.kind == "brute_force", SecurityEvent.source_ip == ip, SecurityEvent.ts >= since))
-    if n >= 5 and not already:
+    fired = n >= 5 and not already
+    if fired:
         security_event(db, "brute_force", "alta",
                        f"Regla SIEM SA-001: {n} intentos con llave de dispositivo inválida en 60 s desde {ip}", ip)
         log.warning("[SIEM] Posible fuerza bruta contra /api/telemetry desde %s (%s intentos/60 s)", ip, n)
     db.commit()
+    if fired:
+        from . import telegram
+        telegram.alerta_siem(ip, n)
 
 
 def _quarantine(db: Session, r: ReadingIn, reason: str) -> tuple[bool, str]:

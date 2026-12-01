@@ -146,6 +146,53 @@ def test_reset_demo(client):
     assert r["created"] is True
 
 
+def test_telegram_alertas(client, monkeypatch):
+    """Suscripción con /alertas y alertas de SIEM, orden de servicio y brote (API de Telegram simulada)."""
+    from app import telegram
+    from app.config import settings
+    from app.db import SessionLocal
+    from app.models import Meta
+
+    enviados = []
+    monkeypatch.setattr(settings, "telegram_bot_token", "token-de-prueba")
+    monkeypatch.setattr(telegram, "ASYNC", False)
+    monkeypatch.setattr(telegram, "_send", lambda chat_id, text: enviados.append((chat_id, text)))
+
+    assert client.get("/api/alertas/estado").json()["configurado"] is True
+    grupo = {"id": -1001234567890, "title": "Sentinela · Alertas", "type": "supergroup"}
+    reply = telegram.handle_update({"update_id": 1, "message": {"chat": grupo, "text": "/alertas@sentinela_aedes_bot"}})
+    assert "recibirá las alertas" in reply
+    assert client.get("/api/alertas/estado").json()["chats_suscritos"] == 1
+
+    enviados.clear()
+    for _ in range(5):
+        client.post("/api/telemetry", json={"node_id": "OVI-0001"},
+                    headers={"X-Device-Key": "mala", "X-Forwarded-For": "8.8.8.8"})
+    assert any("SA-001" in t and "8.8.8.8" in t for c, t in enviados if c == str(grupo["id"]))
+
+    enviados.clear()
+    r = client.post("/api/brigadas", json={"area_id": "col:tecoh", "horizon": 1}).json()
+    assert any(r["erp"]["folio"] in t for _c, t in enviados)
+
+    assert "Casos pronosticados" in telegram.handle_update({"update_id": 2, "message": {"chat": grupo, "text": "/estado"}})
+
+    # Brotes: la primera revisión solo registra los existentes; luego se avisa una vez al día por área.
+    enviados.clear()
+    assert telegram.check_brotes() == 0 and not enviados
+    with SessionLocal() as db:
+        keys = [m.key for m in db.query(Meta).filter(Meta.key.like("tg_brote:%")).all()]
+        assert keys, "con los datos de prueba debe haber al menos un área en brote"
+        db.query(Meta).filter(Meta.key == keys[0]).delete()
+        db.commit()
+    assert telegram.check_brotes() == 1 and "BROTE" in enviados[-1][1]
+    assert telegram.check_brotes() == 0
+
+    r = client.post("/api/alertas/prueba", headers=KEY).json()
+    assert r["enviados"] == 1
+    telegram.handle_update({"update_id": 3, "message": {"chat": grupo, "text": "/baja"}})
+    assert client.get("/api/alertas/estado").json()["chats_suscritos"] == 0
+
+
 def test_simulator_tick_ingests(client):
     from app.simulator import FleetSimulator
     before = client.get("/api/ops").json()["ingest"]["readings_last_min"]

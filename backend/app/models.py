@@ -185,6 +185,14 @@ class ModelAudit(Base):
     false_alarm_rate: Mapped[float] = mapped_column(Float)
 
 
+class TelegramSubscriber(Base):
+    """Chats de Telegram suscritos a las alertas (se suscriben con /alertas)."""
+    __tablename__ = "telegram_subscribers"
+    chat_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    title: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Meta(Base):
     __tablename__ = "meta"
     key: Mapped[str] = mapped_column(String(60), primary_key=True)

@@ -33,6 +33,9 @@ services:
       # Poner en "true" para cargar casos reales de dengue de la DGE al arrancar.
       - key: DGE_ETL_ENABLED
         value: "false"
+      # Token del bot de Telegram (@BotFather). Se captura en el panel de Render, nunca en el repo.
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
 
 databases:
   - name: sentinela-aedes-db
