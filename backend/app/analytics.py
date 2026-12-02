@@ -6,9 +6,8 @@ Todo se calcula en el servidor a partir de la base de datos:
 - Clima real (Open-Meteo): lluvia de 14 días, lluvia con rezago de 3 a 5
   semanas y temperatura mínima promedio.
 - Riesgo de brote por colonia y por municipio a 1, 2 y 4 semanas: modelo
-  logístico con coeficientes ajustados fuera de línea (prototipo del modelo
-  de gradient boosting descrito en el reporte). Se explica con la
-  contribución de cada variable.
+  logístico con coeficientes ajustados fuera de línea (ver COEF_COL y
+  COEF_MUN). Se explica con la contribución de cada variable.
 - Pronóstico estatal de casos probables a 1-4 semanas: tendencia log-lineal
   de los casos combinada con el crecimiento del índice de huevecillos
   (indicador adelantado), amortiguada, con intervalo de confianza de 90 %.
