@@ -89,17 +89,10 @@ export default function SSYView({ data, h, setH, layers, setLayers, sel, setSel,
               </div>
               <RiskLegend
                 extra={
-                  <>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
-                      Límite real (OpenStreetMap)
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dotted ${C.muted}`, display: 'inline-block' }} />
-                      Zona aproximada con manzanas reales (OSM no tiene el límite)
-                    </span>
-                    <span>Toca una colonia; la selección se conserva en la vista por colonia.</span>
-                  </>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />
+                    Límite de la colonia
+                  </span>
                 }
               />
             </>

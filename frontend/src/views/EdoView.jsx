@@ -64,7 +64,7 @@ export default function EdoView({ data, h, setH, mun, setMun, onAssign, busy, on
                   <MapaYucatan muns={muns} selected={mc.id} onPick={setMun} />
                 </div>
               </div>
-              <RiskLegend extra={<>{sinIot}<span>Límites municipales reales. Toca un municipio; la selección se conserva en la cuadrícula.</span></>} />
+              <RiskLegend extra={<>{sinIot}<span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 3, border: `2px dashed ${C.muted}`, display: 'inline-block' }} />Límite del municipio</span></>} />
             </>
           ) : (
           <>

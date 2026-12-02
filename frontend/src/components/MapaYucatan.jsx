@@ -22,7 +22,7 @@ export default function MapaYucatan({ muns, selected, onPick }) {
       viewBox={`0 0 ${YUC_VIEW.width} ${YUC_VIEW.height}`}
       role="group"
       aria-label="Mapa de Yucatán con el riesgo de brote de los 21 municipios del piloto"
-      style={{ width: '100%', height: 'auto', display: 'block', background: '#EAF2F4', borderRadius: 8 }}
+      style={{ width: '100%', height: 'auto', maxHeight: 'min(680px, calc(100vh - 240px))', minHeight: 'min(360px, 60vw)', display: 'block', background: '#EAF2F4', borderRadius: 8 }}
     >
       <defs>
         <pattern id="sin-iot" patternUnits="userSpaceOnUse" width="9" height="9" patternTransform="rotate(45)">
