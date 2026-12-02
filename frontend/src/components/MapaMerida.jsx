@@ -36,7 +36,7 @@ export default function MapaMerida({ cols, selected, onPick, layers = {} }) {
       viewBox={`0 0 ${W} ${H}`}
       role="group"
       aria-label="Mapa de Mérida con el riesgo de brote de las 20 colonias vigiladas"
-      style={{ width: '100%', height: 'auto', maxHeight: 680, display: 'block', background: '#F1F4F2', borderRadius: 8 }}
+      style={{ width: '100%', height: 'auto', maxHeight: 'min(680px, calc(100vh - 240px))', minHeight: 'min(360px, 84vw)', display: 'block', background: '#F1F4F2', borderRadius: 8 }}
     >
       {/* Vialidades de referencia */}
       <path d={AVENIDAS} fill="none" stroke="#D3DBD8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
