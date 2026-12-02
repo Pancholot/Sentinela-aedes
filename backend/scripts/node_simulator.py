@@ -75,7 +75,9 @@ def main() -> None:
                           key=args.key)
         print(f"con la llave de --key: HTTP {code} {body.get('detail', '')}")
         code, events = call("GET", f"{base}/api/security/events?limit=4")
-        print("Eventos de seguridad:", json.dumps(events, ensure_ascii=False, indent=2))
+        print("Eventos de seguridad (del más antiguo al más reciente):")
+        for ev in reversed(events if isinstance(events, list) else []):
+            print(f"  [{ev.get('severity', '?').upper():5}] {ev.get('kind', '')}: {ev.get('detail', '')}")
         return
 
     code, nodes = call("GET", f"{base}/api/nodes?status=online")
